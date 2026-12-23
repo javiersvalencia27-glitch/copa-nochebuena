@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b1f1a" />
+  <title>Copa Nochebuena 2026 🎄</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <canvas id="snow-canvas" aria-hidden="true"></canvas>
+  <canvas id="confetti-canvas" class="hidden" aria-hidden="true"></canvas>
+
+  <div id="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span id="brand-secret-trigger" class="brand-icon" title="🎄">🎄</span>
+        <div>
+          <h1 class="brand-title">Copa Nochebuena</h1>
+          <div class="brand-meta">
+            <span id="room-code-badge" class="pill pill-gold">SALA: NOCH</span>
+            <span id="sync-badge" class="pill pill-ok">● Respaldo listo</span>
+          </div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="btn-tv-mode" class="icon-btn" title="Modo TV / Laptop">📺</button>
+        <button id="btn-music" class="icon-btn" title="Música navideña">🎵</button>
+        <button id="btn-mute" class="icon-btn" title="Silenciar">🔊</button>
+      </div>
+    </header>
+
+    <section id="session-bar" class="session-bar hidden">
+      <div class="session-player">
+        <div id="session-avatar" class="mini-avatar"></div>
+        <div class="session-text">
+          <strong id="session-name">Jugador</strong>
+          <small id="session-meta">0 pts · Conectado</small>
+        </div>
+      </div>
+      <div class="session-actions">
+        <button id="btn-pause" class="btn-chip">☕ Pausa</button>
+        <button id="btn-switch" class="btn-chip btn-chip-outline">Cambiar</button>
+      </div>
+    </section>
+
+    <main class="stage">
+      <!-- HUB -->
+      <section id="view-hub" class="view active">
+        <div class="hero-letter">
+          <p class="hero-kicker">24 de diciembre · Edición de la casa</p>
+          <h2>Bienvenidos a la Copa Nochebuena</h2>
+          <p>Armamos esta noche con cariño, carrilla y sus propias historias. Vamos abriendo cada juego por actos para guardar la sorpresa.</p>
+        </div>
+
+        <div class="card room-row">
+          <input id="input-room" type="text" maxlength="4" placeholder="SALA" />
+          <button id="btn-join-room" class="btn-primary">Entrar</button>
+          <button id="btn-new-room" class="btn-secondary">Nueva</button>
+        </div>
+
+        <div class="acts-head">
+          <h3 style="margin:0;color:var(--gold-b)">Actos de la noche</h3>
+          <button id="btn-unlock-all" class="btn-chip btn-chip-outline">Abrir todo (anfitrión)</button>
+        </div>
+        <div id="acts-grid" class="games-grid"></div>
+      </section>
+
+      <!-- PERSONAJES -->
+      <section id="view-players" class="view">
+        <h2 class="section-title">🧑‍🎄 Los 11 Personajes</h2>
+        <div id="players-grid" class="players-grid"></div>
+      </section>
+
+      <!-- LOTERÍA -->
+      <section id="view-loteria" class="view">
+        <div class="subtabs">
+          <button class="subtab active" data-lsub="board">Mi Tabla</button>
+          <button class="subtab" data-lsub="caller">Cantor (PIN)</button>
+          <button class="subtab" data-lsub="mezcal">🥃 Mezcalímetro</button>
+          <button class="subtab" data-lsub="var">🚨 VAR</button>
+        </div>
+
+        <div id="lsub-board" class="lsub active">
+          <div class="loteria-hud">
+            <span id="loteria-pattern-label">Modo: Línea</span>
+            <span id="loteria-beans-hud">Frijoles: 0/16</span>
+          </div>
+          <div id="loteria-grid" class="loteria-grid"></div>
+          <div class="row-actions">
+            <button id="btn-loteria-claim" class="btn-primary">🎉 ¡LOTERÍA!</button>
+            <button id="btn-loteria-close-round" class="btn-secondary">🥃 Cobrar tragos</button>
+          </div>
+        </div>
+
+        <div id="lsub-caller" class="lsub">
+          <div id="caller-lock" class="card stack-card">
+            <h3>🔒 Cantor bloqueado</h3>
+            <input id="input-pin" type="password" maxlength="4" placeholder="PIN (2412)" />
+            <button id="btn-unlock-caller" class="btn-primary">Desbloquear</button>
+          </div>
+          <div id="caller-panel" class="card stack-card hidden">
+            <div id="caller-card-box" class="caller-box">Toca "Cantar carta"</div>
+            <select id="select-pattern">
+              <option value="line">Línea / Columna</option>
+              <option value="corners">4 Esquinas</option>
+              <option value="full">Tabla Llena</option>
+            </select>
+            <div class="row-actions">
+              <button id="btn-draw-card" class="btn-primary">📣 Cantar carta</button>
+              <button id="btn-new-loteria" class="btn-secondary">🔄 Nueva ronda</button>
+            </div>
+            <div id="caller-history" class="history-strip"></div>
+          </div>
+        </div>
+
+        <div id="lsub-mezcal" class="lsub">
+          <div id="mezcal-list" class="leaderboard-list"></div>
+        </div>
+
+        <div id="lsub-var" class="lsub">
+          <div id="var-log" class="leaderboard-list"></div>
+        </div>
+      </section>
+
+      <!-- SERPIENTES Y ESCALERAS -->
+      <section id="view-serpientes" class="view serpientes-view">
+        <div class="snake-hud">
+          <strong id="snake-turn-label">Turno: --</strong>
+          <button id="btn-snake-pass" class="btn-chip">Pasa cel: ON</button>
+          <button id="btn-snake-reset" class="btn-chip btn-chip-outline">Reiniciar</button>
+        </div>
+        <div class="snake-board-wrap">
+          <canvas id="snake-canvas"></canvas>
+        </div>
+        <div class="snake-footer">
+          <div id="dice-face" class="dice-box">🎲</div>
+          <button id="btn-roll-dice" class="btn-primary btn-full">TIRAR DADO</button>
+        </div>
+      </section>
+
+      <!-- EXTRAS -->
+      <section id="view-extras" class="view">
+        <div id="card-impostor" class="card stack-card">
+          <h3>🕵️ Acto III · El Impostor Navideño (2 impostores)</h3>
+          <div class="row-actions">
+            <button id="btn-deal-impostor" class="btn-primary">Repartir roles</button>
+            <button id="btn-reveal-word" class="btn-secondary">Ver / Ocultar palabra</button>
+          </div>
+          <div id="impostor-result" class="callout hidden"></div>
+          <button id="btn-reveal-impostors" class="btn-chip btn-chip-outline">👁️ Revelar impostores (PIN)</button>
+        </div>
+
+        <div id="card-probable" class="card stack-card">
+          <h3>🤫 Acto IV · ¿Quién es más probable...? & Secretos</h3>
+          <div id="probable-question" class="callout">Toca "Siguiente carta"</div>
+          <div id="probable-options" class="probable-grid"></div>
+          <div class="row-actions">
+            <button id="btn-next-probable" class="btn-primary">Siguiente carta</button>
+            <button id="btn-next-secret" class="btn-secondary">🕵️ Sacar secreto</button>
+          </div>
+          <div id="probable-tally" class="muted"></div>
+        </div>
+      </section>
+
+      <!-- COPA & AJUSTES -->
+      <section id="view-copa" class="view">
+        <h2 class="section-title">🏆 Copa Nochebuena</h2>
+        <div id="copa-list" class="leaderboard-list"></div>
+        <div class="card stack-card">
+          <h3>⚙️ Sync & Exportar</h3>
+          <div class="row-actions">
+            <button id="btn-sync-sheet" class="btn-primary">Sync Google Sheet</button>
+            <button id="btn-ceremony" class="btn-secondary">👑 Ceremonia</button>
+          </div>
+          <button id="btn-export-json" class="btn-secondary">💾 Respaldo JSON</button>
+          <button id="btn-reset-copa" class="btn-danger">Reiniciar Copa</button>
+        </div>
+      </section>
+    </main>
+
+    <nav class="bottom-nav">
+      <button class="nav-btn active" data-target="view-hub"><span>🏠</span><small>Hub</small></button>
+      <button class="nav-btn" data-target="view-players"><span>🧑‍🎄</span><small>11</small></button>
+      <button class="nav-btn" data-target="view-loteria"><span>🃏</span><small>Lotería</small></button>
+      <button class="nav-btn locked-tab" data-target="view-serpientes"><span>🎲</span><small>Tablero</small></button>
+      <button class="nav-btn locked-tab" data-target="view-extras"><span>🤫</span><small>Extras</small></button>
+      <button class="nav-btn" data-target="view-copa"><span>🏆</span><small>Copa</small></button>
+    </nav>
+  </div>
+
+  <div id="modal-box" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <button id="modal-close" class="modal-close">✕</button>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/players.js"></script>
+  <script src="js/network.js"></script>
+  <script src="js/loteria.js"></script>
+  <script src="js/serpientes.js"></script>
+  <script src="js/extras.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
