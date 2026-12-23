@@ -2,7 +2,7 @@
   'use strict';
   const CN = (global.CN = global.CN || {});
   const listeners = [];
-  const JUNK = /^(no|nop|ninguna|ninguno|nada|n\/a|\.|,+)$/i;
+  const JUNK = /^(no|nop|ninguna|ninguno|nada|n\/a|\.|,+|mayo|que pelea|queee.*|de 1500|me amas o no)$/i;
 
   function readJSON(k, fb) {
     try { const v = global.localStorage.getItem(k); return v ? JSON.parse(v) : fb; } catch (_) { return fb; }
@@ -12,49 +12,94 @@
   }
 
   function cleanText(s) {
-    const t = String(s || '').trim();
-    return t.length >= 4 && !JUNK.test(t) ? t : '';
+    const t = String(s || '').replace(/\s+/g, ' ').trim();
+    return t.length >= 6 && !JUNK.test(t) ? t : '';
   }
 
   function parseQuizItem(item) {
     if (item && typeof item === 'object' && item.q) {
-      return { q: String(item.q).trim(), a: String(item.a || 'A consenso de la mesa').trim() };
+      return { q: String(item.q).trim(), a: String(item.a || 'Lo decide la mesa').trim() };
     }
-    const raw = cleanText(item);
-    if (!raw) return null;
-    const m = raw.match(/^(?:p\s*\)|pregunta\s*:)?\s*(.+?)(?:\||\/|r\s*\)|respuesta\s*:)\s*(.+)$/i);
-    if (m) return { q: m[1].trim(), a: m[2].trim() };
+    const raw = String(item || '').trim();
+    if (!raw || raw.length < 8 || JUNK.test(raw)) return null;
+
+    // 1. Separadores explícitos: |, /, R:, R), Respuesta:
+    let m = raw.match(/^(?:p\s*\)|pregunta\s*:)?\s*(.+?)\s*(?:\||\/|r\s*\)|r\s*:|respuesta\s*:)\s*(.+)$/i);
+    if (m && m[1].trim().length >= 5 && m[2].trim().length >= 1) {
+      return { q: m[1].trim(), a: m[2].trim() };
+    }
+    // 2. Pregunta con "?" seguida de respuesta en la misma línea o salto de línea
+    const qMark = raw.indexOf('?');
+    if (qMark > 4 && qMark < raw.length - 2) {
+      const q = raw.slice(0, qMark + 1).replace(/^(?:p\s*\)|pregunta\s*:)\s*/i, '').trim();
+      const a = raw.slice(qMark + 1).replace(/^[\s\-–:/|rR)]+/, '').trim();
+      if (a.length >= 2) return { q: q, a: a };
+    }
+    // 3. Dos líneas
     const lines = raw.split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean);
-    if (lines.length >= 2) return { q: lines[0], a: lines.slice(1).join(' ') };
-    return { q: raw, a: 'Lo decide la mesa' };
+    if (lines.length >= 2) {
+      return {
+        q: lines[0].replace(/^(?:p\s*\)|pregunta\s*:)\s*/i, '').trim(),
+        a: lines.slice(1).join(' ').replace(/^(?:r\s*\)|r\s*:|respuesta\s*:)\s*/i, '').trim()
+      };
+    }
+    return null; // Descarta preguntas sin respuesta clara para evitar basura
+  }
+
+  function dedupeStrings(arr) {
+    const seen = {};
+    return arr.filter(function (x) {
+      const k = String(x || '').toLowerCase().replace(/[^a-z0-9áéíóúñ]/g, '').slice(0, 32);
+      if (!k || seen[k]) return false;
+      seen[k] = true;
+      return true;
+    });
   }
 
   function normalizeSheetData(incoming) {
     const fb = CN.Config.fallbackSheetData;
     const d = incoming || {};
 
-    const secrets = Array.isArray(d.secrets)
-      ? d.secrets.filter(function (s) { return s && cleanText(s.text); })
+    // Si el Sheet trae filas del nuevo formato limpio o nuevas respuestas de Abril/Alexis, las suma sin romper el banco curado
+    const extraSecrets = Array.isArray(d.secrets)
+      ? d.secrets.filter(function (s) {
+          return s && cleanText(s.text) && !/^(lalo|javier|giovanna|mayo|víctor|victor|mirna|susana|ariana|eli)/i.test(String(s.author || ''));
+        })
       : [];
-    const probable = Array.isArray(d.probable)
-      ? d.probable.map(cleanText).filter(function (s) { return s.length >= 8; })
+
+    const extraProbable = Array.isArray(d.probable)
+      ? d.probable
+          .map(cleanText)
+          .filter(function (t) { return /^¿?qui[eé]n/i.test(t) && t.length >= 18; })
       : [];
-    const impostorWords = Array.isArray(d.impostorWords)
-      ? d.impostorWords.map(function (w) { return String(w || '').trim(); }).filter(function (w) { return w.length >= 2 && !JUNK.test(w); })
+
+    const extraWords = Array.isArray(d.impostorWords)
+      ? d.impostorWords.map(function (w) { return String(w || '').trim(); }).filter(function (w) { return w.length >= 3 && !JUNK.test(w); })
       : [];
-    const retos = Array.isArray(d.retos)
-      ? d.retos.map(cleanText).filter(Boolean)
+
+    const extraRetos = Array.isArray(d.retos)
+      ? d.retos.map(cleanText).filter(function (t) { return t.length >= 14; })
       : [];
-    const quizzes = Array.isArray(d.quizzes)
+
+    const extraQuizzes = Array.isArray(d.quizzes)
       ? d.quizzes.map(parseQuizItem).filter(Boolean)
       : [];
 
+    const quizSeen = {};
+    const mergedQuizzes = fb.quizzes.concat(extraQuizzes).filter(function (item) {
+      const k = item.q.toLowerCase().replace(/[^a-z0-9áéíóúñ]/g, '').slice(0, 26);
+      if (quizSeen[k]) return false;
+      quizSeen[k] = true;
+      return true;
+    });
+
     return {
-      secrets: secrets.length ? secrets : fb.secrets,
-      probable: probable.length ? probable : fb.probable,
-      impostorWords: impostorWords.length ? impostorWords : fb.impostorWords,
-      retos: retos.length ? retos : fb.retos,
-      quizzes: quizzes.length ? quizzes : fb.quizzes,
+      secrets: fb.secrets.concat(extraSecrets),
+      probable: dedupeStrings(fb.probable.concat(extraProbable)),
+      impostorWords: dedupeStrings(fb.impostorWords.concat(extraWords)),
+      retos: dedupeStrings(fb.retos.concat(extraRetos)),
+      quizzes: mergedQuizzes,
+      riddles: fb.riddles || [],
       tweaks: Array.isArray(d.tweaks) ? d.tweaks : []
     };
   }
@@ -92,10 +137,7 @@
       this.sheetData = normalizeSheetData(readJSON('cn_sheet_cache', CN.Config.fallbackSheetData));
 
       let urlRoom = null;
-      try {
-        const params = new URLSearchParams(global.location.search);
-        urlRoom = params.get('sala');
-      } catch (_) {}
+      try { urlRoom = new URLSearchParams(global.location.search).get('sala'); } catch (_) {}
 
       const saved = readJSON('cn_session', { room: CN.Config.defaultRoom, playerId: null });
       this.loadRoom(urlRoom || saved.room);
