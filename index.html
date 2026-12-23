@@ -76,8 +76,8 @@
       <section id="view-loteria" class="view">
         <div class="subtabs">
           <button class="subtab active" data-lsub="board">Mi Tabla</button>
-          <button class="subtab" data-lsub="caller">Cantor (PIN)</button>
-          <button class="subtab" data-lsub="mezcal">🥃 Mezcalímetro</button>
+          <button class="subtab" data-lsub="caller">Cantor 🔒</button>
+          <button class="subtab" data-lsub="mezcal">🥃 Mezcal</button>
           <button class="subtab" data-lsub="var">🚨 VAR</button>
         </div>
 
@@ -96,11 +96,14 @@
         <div id="lsub-caller" class="lsub">
           <div id="caller-lock" class="card stack-card">
             <h3>🔒 Cantor bloqueado</h3>
-            <input id="input-pin" type="password" maxlength="4" placeholder="PIN (2412)" />
+            <p class="muted" style="margin:0">Solo el anfitrión puede cantar las cartas.</p>
+            <input id="input-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="Ingresa el PIN" />
             <button id="btn-unlock-caller" class="btn-primary">Desbloquear</button>
           </div>
           <div id="caller-panel" class="card stack-card hidden">
-            <div id="caller-card-box" class="caller-box">Toca "Cantar carta"</div>
+            <div id="caller-card-box" class="caller-box">
+              <div class="caller-placeholder">Toca "Cantar carta" para iniciar</div>
+            </div>
             <select id="select-pattern">
               <option value="line">Línea / Columna</option>
               <option value="corners">4 Esquinas</option>
@@ -108,6 +111,10 @@
             </select>
             <div class="row-actions">
               <button id="btn-draw-card" class="btn-primary">📣 Cantar carta</button>
+              <button id="btn-repeat-card" class="btn-secondary">🔊 Repetir voz</button>
+            </div>
+            <div class="row-actions">
+              <button id="btn-auto-caller" class="btn-secondary">▶️ Auto (6s)</button>
               <button id="btn-new-loteria" class="btn-secondary">🔄 Nueva ronda</button>
             </div>
             <div id="caller-history" class="history-strip"></div>
@@ -130,6 +137,7 @@
           <button id="btn-snake-pass" class="btn-chip">Pasa cel: ON</button>
           <button id="btn-snake-reset" class="btn-chip btn-chip-outline">Reiniciar</button>
         </div>
+        <div id="snake-ticker" class="snake-ticker">🎲 Tira el dado: hay escaleras, serpientes, pisotón (-5), pisos rotos invisibles y retos.</div>
         <div class="snake-board-wrap">
           <canvas id="snake-canvas"></canvas>
         </div>
@@ -139,27 +147,59 @@
         </div>
       </section>
 
-      <!-- EXTRAS -->
+      <!-- EXTRAS: IMPOSTOR + MÁS PROBABLE + BÓVEDA DE SECRETOS (SEPARADOS) -->
       <section id="view-extras" class="view">
+        <!-- ACTO III: IMPOSTOR -->
         <div id="card-impostor" class="card stack-card">
-          <h3>🕵️ Acto III · El Impostor Navideño (2 impostores)</h3>
-          <div class="row-actions">
-            <button id="btn-deal-impostor" class="btn-primary">Repartir roles</button>
-            <button id="btn-reveal-word" class="btn-secondary">Ver / Ocultar palabra</button>
+          <h3>🕵️ Acto III · El Impostor Navideño</h3>
+          <details class="rules-box" open>
+            <summary>📖 Cómo se juega (1 minuto)</summary>
+            <ol>
+              <li>El anfitrión toca <strong>Repartir roles</strong>: se eligen <strong>2 impostores</strong> al azar y los demás 9 reciben la misma palabra secreta de la familia.</li>
+              <li>Pasa el cel o entra desde el tuyo: selecciona tu nombre, toca <strong>Ver palabra</strong> en privado y vuelve a tocar <strong>Ocultar</strong> antes de pasarlo.</li>
+              <li>Por turnos en la mesa, cada quien dice <strong>una sola palabra o pista corta</strong> (sin decir la palabra secreta). Los impostores improvisan para no delatarse.</li>
+              <li>Tras 1 o 2 vueltas, voten quiénes son los impostores y confirmen con <strong>Revelar impostores</strong>.</li>
+            </ol>
+          </details>
+          <button id="btn-deal-impostor" class="btn-primary btn-full">🎲 Repartir nueva ronda</button>
+          <div>
+            <small class="muted">¿Quién va a ver su rol ahora? (toca tu nombre):</small>
+            <div id="impostor-pass-picker" class="probable-grid" style="margin-top:6px"></div>
           </div>
+          <button id="btn-reveal-word" class="btn-secondary btn-full">👁️ Ver / Ocultar palabra secreta</button>
           <div id="impostor-result" class="callout hidden"></div>
-          <button id="btn-reveal-impostors" class="btn-chip btn-chip-outline">👁️ Revelar impostores (PIN)</button>
+          <button id="btn-reveal-impostors" class="btn-chip btn-chip-outline">🔒 Revelar impostores al final</button>
         </div>
 
+        <!-- ACTO IV-A: QUIÉN ES MÁS PROBABLE -->
         <div id="card-probable" class="card stack-card">
-          <h3>🤫 Acto IV · ¿Quién es más probable...? & Secretos</h3>
-          <div id="probable-question" class="callout">Toca "Siguiente carta"</div>
+          <h3>🎯 Acto IV · ¿Quién es más probable que...?</h3>
+          <p class="muted" style="margin:0;font-size:0.84rem">Lean la pregunta en voz alta, voten en la mesa y anoten los votos aquí.</p>
+          <div id="probable-question" class="callout">Toca "Siguiente pregunta"</div>
           <div id="probable-options" class="probable-grid"></div>
           <div class="row-actions">
-            <button id="btn-next-probable" class="btn-primary">Siguiente carta</button>
-            <button id="btn-next-secret" class="btn-secondary">🕵️ Sacar secreto</button>
+            <button id="btn-next-probable" class="btn-primary">Siguiente pregunta</button>
+            <button id="btn-probable-winner" class="btn-secondary">🏆 Ver más votado</button>
           </div>
           <div id="probable-tally" class="muted"></div>
+        </div>
+
+        <!-- ACTO IV-B: BÓVEDA DE SECRETOS (TOTALMENTE SEPARADA) -->
+        <div id="card-secrets" class="card stack-card">
+          <h3>🤫 Bóveda de Secretos Anónimos</h3>
+          <p class="muted" style="margin:0;font-size:0.84rem">Lean la confesión o anécdota sin saber de quién es, adivinen y luego destapen al culpable.</p>
+          <select id="secret-category-filter">
+            <option value="all">Todos los secretos y anécdotas</option>
+            <option value="Confesión">Solo Confesiones</option>
+            <option value="Anécdota">Solo Anécdotas</option>
+            <option value="Manía">Solo Gustos culposos / Manías</option>
+            <option value="Propósito">Solo Propósitos fallidos</option>
+          </select>
+          <div id="secret-stage" class="callout">Toca "Sacar secreto" para empezar la ronda.</div>
+          <div class="row-actions">
+            <button id="btn-next-secret" class="btn-primary">🕵️ Sacar secreto</button>
+            <button id="btn-reveal-secret-author" class="btn-secondary">🎭 Revelar culpable</button>
+          </div>
         </div>
       </section>
 
