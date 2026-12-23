@@ -37,7 +37,7 @@
   }
 
   function renderSnake() {
-    CN.Serpientes.render(els['snake-canvas'], els['snake-turn-label'], els['btn-snake-pass'], els['dice-face']);
+    CN.Serpientes.render(els['snake-canvas'], els['snake-turn-label'], els['btn-snake-pass'], els['dice-face'], els['snake-ticker']);
   }
 
   function promptPin(title, desc, onOk) {
@@ -45,7 +45,7 @@
       <p class="hero-kicker">Control de anfitrión</p>
       <h3>🔒 ${esc(title)}</h3>
       <p style="color:#b8cdc5">${esc(desc)}</p>
-      <input id="pin-modal-input" type="password" maxlength="4" placeholder="PIN (2412)" style="width:100%;margin-bottom:10px;text-align:center" />
+      <input id="pin-modal-input" type="password" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="Ingresa el PIN" style="width:100%;margin-bottom:10px;text-align:center" />
       <button id="pin-modal-btn" class="btn-primary btn-full">Confirmar PIN</button>
     `);
     document.getElementById('pin-modal-btn').onclick = function () {
@@ -100,6 +100,7 @@
     const hasProbable = unlocked.indexOf('probable') !== -1;
     if (els['card-impostor']) els['card-impostor'].classList.toggle('hidden', !hasImpostor);
     if (els['card-probable']) els['card-probable'].classList.toggle('hidden', !hasProbable);
+    if (els['card-secrets']) els['card-secrets'].classList.toggle('hidden', !hasProbable);
 
     const tabMap = {
       'view-loteria': unlocked.indexOf('loteria') !== -1,
@@ -168,7 +169,7 @@
 
     els['btn-unlock-all'].addEventListener('click', function () {
       CN.Audio.pop();
-      promptPin('Abrir todos los actos', 'Habilita Lotería, Serpientes, Impostor y Secretos para pruebas.', function () {
+      promptPin('Abrir todos los actos', 'Habilita Lotería, Serpientes, Impostor y Secretos.', function () {
         CN.Network.unlockAllGames();
         if (CN.Audio.unlockAct) CN.Audio.unlockAct(); else CN.Audio.fanfare();
         toast('✨ Todos los actos desbloqueados');
@@ -242,6 +243,7 @@
       });
     });
 
+    // Lotería
     els['loteria-grid'].addEventListener('click', function (e) {
       const cell = e.target.closest('.l-cell');
       if (!cell) return;
@@ -252,13 +254,14 @@
       const res = CN.Loteria.claimLoteria();
       toast(res.msg);
       if (res.ok && res.markedCards) {
-        showModal(`<h3>🎉 ¡LOTERÍA!</h3><p style="font-size:0.86rem;color:#b8cdc5">Cartas marcadas para revisión rápida:</p><p><strong>${esc(res.markedCards.join(' · '))}</strong></p>`);
+        showModal(`<h3>🎉 ¡LOTERÍA!</h3><p style="font-size:0.86rem;color:#b8cdc5">Cartas marcadas para revisión:</p><p><strong>${esc(res.markedCards.join(' · '))}</strong></p>`);
       }
     });
     els['btn-loteria-close-round'].addEventListener('click', function () { toast(CN.Loteria.closeAndChargeMezcal().msg); });
     els['btn-unlock-caller'].addEventListener('click', function () {
       if (els['input-pin'].value.trim() === CN.Config.hostPin) {
         callerUnlocked = true;
+        els['input-pin'].value = '';
         els['caller-lock'].classList.add('hidden');
         els['caller-panel'].classList.remove('hidden');
         toast('Cantor desbloqueado');
@@ -270,7 +273,18 @@
     els['btn-draw-card'].addEventListener('click', function () {
       if (!callerUnlocked) return;
       const c = CN.Loteria.draw();
-      toast(c ? ('📣 ' + c) : 'Se acabó la baraja');
+      toast(c ? ('📣 #' + c.id + ' ' + c.name) : 'Se acabó la baraja');
+    });
+    els['btn-repeat-card'].addEventListener('click', function () {
+      const c = CN.Loteria.repeatCurrent();
+      if (!c) toast('Primero canta una carta');
+    });
+    els['btn-auto-caller'].addEventListener('click', function () {
+      if (!callerUnlocked) return;
+      const running = CN.Loteria.toggleAuto(function (c) {
+        if (!c) toast('Se acabó la baraja');
+      });
+      els['btn-auto-caller'].textContent = running ? '⏸️ Pausar auto' : '▶️ Auto (6s)';
     });
     els['btn-new-loteria'].addEventListener('click', function () { CN.Loteria.newRound(); toast('Nueva ronda lista'); });
     els['mezcal-list'].addEventListener('click', function (e) {
@@ -280,47 +294,61 @@
       }
     });
 
+    // Serpientes animado
     els['btn-snake-pass'].addEventListener('click', function () { CN.Serpientes.togglePassPhone(); renderSnake(); });
     els['btn-snake-reset'].addEventListener('click', function () { CN.Serpientes.reset(); renderSnake(); });
     els['btn-roll-dice'].addEventListener('click', function () {
-      const ev = CN.Serpientes.roll(function (modalEv) {
-        if (modalEv.type === 'quiz') {
-          showModal(`
-            <p class="hero-kicker">Turno de ${esc(modalEv.playerName)}</p>
-            <h3>🧠 Quiz Familiar</h3>
-            <p>${esc(modalEv.data.q)}</p>
-            <p id="q-ans" class="callout hidden">R: ${esc(modalEv.data.a)}</p>
-            <button id="q-show" class="btn-secondary btn-full">Ver respuesta</button>
-            <div class="row-actions">
-              <button id="q-ok" class="btn-primary">✅ Acertó (+5)</button>
-              <button id="q-fail" class="btn-danger">❌ Falló (-3 / 🥃)</button>
-            </div>
-          `);
-          document.getElementById('q-show').onclick = function () { document.getElementById('q-ans').classList.remove('hidden'); };
-          document.getElementById('q-ok').onclick = function () { CN.Serpientes.awardBonus(modalEv.playerId, 5); closeModal(); toast('+5 pts'); };
-          document.getElementById('q-fail').onclick = function () { CN.Serpientes.applyPenalty(modalEv.playerId, 3, true); closeModal(); renderSnake(); toast('-3 casillas y +1 mezcal'); };
-        } else {
-          showModal(`
-            <p class="hero-kicker">Turno de ${esc(modalEv.playerName)}</p>
-            <h3>🔥 Reto / Caos</h3>
-            <p>${esc(modalEv.data)}</p>
-            <div class="row-actions">
-              <button id="r-ok" class="btn-primary">✅ Cumplido (+5)</button>
-              <button id="r-fail" class="btn-danger">🥃 Pago mezcal</button>
-            </div>
-          `);
-          document.getElementById('r-ok').onclick = function () { CN.Serpientes.awardBonus(modalEv.playerId, 5); closeModal(); toast('+5 pts'); };
-          document.getElementById('r-fail').onclick = function () { CN.Serpientes.applyPenalty(modalEv.playerId, 3, true); closeModal(); renderSnake(); toast('Mezcal anotado'); };
+      CN.Serpientes.rollAnimated({
+        diceEl: els['dice-face'],
+        onFrame: renderSnake,
+        onDone: function (msg) { toast(msg); },
+        onModal: function (modalEv) {
+          if (modalEv.type === 'quiz' || modalEv.type === 'riddle') {
+            const title = modalEv.type === 'riddle' ? '🧩 Acertijo Express' : '🧠 Quiz Familiar';
+            showModal(`
+              <p class="hero-kicker">Turno de ${esc(modalEv.playerName)}</p>
+              <h3>${title}</h3>
+              <p>${esc(modalEv.data.q)}</p>
+              <p id="q-ans" class="callout hidden">Respuesta: ${esc(modalEv.data.a)}</p>
+              <button id="q-show" class="btn-secondary btn-full">Ver respuesta</button>
+              <div class="row-actions">
+                <button id="q-ok" class="btn-primary">✅ Acertó (+5)</button>
+                <button id="q-fail" class="btn-danger">❌ Falló (-3 / 🥃)</button>
+              </div>
+            `);
+            document.getElementById('q-show').onclick = function () { document.getElementById('q-ans').classList.remove('hidden'); };
+            document.getElementById('q-ok').onclick = function () { CN.Serpientes.awardBonus(modalEv.playerId, 5); closeModal(); toast('+5 pts'); };
+            document.getElementById('q-fail').onclick = function () { CN.Serpientes.applyPenalty(modalEv.playerId, 3, true); closeModal(); renderSnake(); toast('-3 casillas y +1 mezcal'); };
+          } else {
+            showModal(`
+              <p class="hero-kicker">Turno de ${esc(modalEv.playerName)}</p>
+              <h3>🔥 Reto / Caos</h3>
+              <p>${esc(modalEv.data)}</p>
+              <div class="row-actions">
+                <button id="r-ok" class="btn-primary">✅ Cumplido (+5)</button>
+                <button id="r-fail" class="btn-danger">🥃 Pago mezcal</button>
+              </div>
+            `);
+            document.getElementById('r-ok').onclick = function () { CN.Serpientes.awardBonus(modalEv.playerId, 5); closeModal(); toast('+5 pts'); };
+            document.getElementById('r-fail').onclick = function () { CN.Serpientes.applyPenalty(modalEv.playerId, 3, true); closeModal(); renderSnake(); toast('Mezcal anotado'); };
+          }
         }
       });
-      toast(ev.text);
-      renderSnake();
     });
 
+    // Extras: Impostor
     els['btn-deal-impostor'].addEventListener('click', function () {
       CN.Extras.dealImpostor();
       els['impostor-result'].classList.add('hidden');
-      toast('🕵️ Roles repartidos en secreto. Cada quien toque "Ver / Ocultar palabra".');
+      toast('🕵️ Roles repartidos. Elige tu nombre y toca "Ver palabra".');
+    });
+    els['impostor-pass-picker'].addEventListener('click', function (e) {
+      const b = e.target.closest('[data-imp-player]');
+      if (!b) return;
+      CN.Extras.setInspectingPlayer(b.dataset.impPlayer);
+      els['impostor-result'].classList.add('hidden');
+      CN.Audio.click();
+      CN.Extras.render(els);
     });
     els['btn-reveal-word'].addEventListener('click', function () {
       const box = els['impostor-result'];
@@ -328,43 +356,51 @@
         box.classList.add('hidden');
         return;
       }
-      box.textContent = CN.Extras.myRoleText();
+      box.textContent = CN.Extras.roleTextForCurrentViewer();
       box.classList.remove('hidden');
     });
     els['btn-reveal-impostors'].addEventListener('click', function () {
       const imp = CN.Extras.revealImpostors();
-      if (!imp) { toast('Aún no hay ronda repartida.'); return; }
-      promptPin('Revelar impostores', 'Confirma con PIN cuando terminen de votar.', function () {
+      if (!imp) { toast('Primero reparte una ronda.'); return; }
+      promptPin('Revelar impostores', 'Confirma cuando todos hayan votado.', function () {
         CN.Audio.fanfare();
-        showModal(`<h3>🕵️ Los Impostores eran...</h3><p><strong>${esc(imp.impostorNames.join(' y '))}</strong></p><p>Palabra: <strong>${esc(imp.word)}</strong></p>`);
+        showModal(`<h3>🕵️ Los Impostores eran...</h3><p><strong>${esc(imp.impostorNames.join(' y '))}</strong></p><p>Palabra secreta: <strong>${esc(imp.word)}</strong></p>`);
       });
     });
 
+    // Extras: Más Probable
     els['btn-next-probable'].addEventListener('click', function () { CN.Extras.nextProbable(); });
-    els['btn-next-secret'].addEventListener('click', function () {
-      const s = CN.Extras.nextSecret();
-      if (!s) { toast('Sin secretos cargados'); return; }
-      showModal(`
-        <p class="hero-kicker">${esc(s.type || 'Secreto anónimo')}</p>
-        <h3>🤫 ¿De quién es esto?</h3>
-        <p class="callout">${esc(s.text)}</p>
-        <p id="sec-author" class="hidden" style="color:var(--gold-b);font-weight:900;font-size:1.1rem">Culpable: ${esc(s.author)}</p>
-        <button id="sec-rev" class="btn-primary btn-full">Revelar culpable</button>
-      `);
-      document.getElementById('sec-rev').onclick = function () {
-        CN.Audio.fanfare();
-        document.getElementById('sec-author').classList.remove('hidden');
-      };
-    });
     els['probable-options'].addEventListener('click', function (e) {
       const b = e.target.closest('.prob-btn');
-      if (b) CN.Extras.voteProbable(b.dataset.vote);
+      if (b && b.dataset.vote) CN.Extras.voteProbable(b.dataset.vote);
+    });
+    els['btn-probable-winner'].addEventListener('click', function () {
+      const w = CN.Extras.probableWinner();
+      if (!w) { toast('Aún no hay votos en esta pregunta.'); return; }
+      CN.Audio.fanfare();
+      showModal(`<h3>🏆 La mesa decidió...</h3><h2>${esc(w.name)}</h2><p>${esc(w.nickname)}</p><p><strong>${w.count} votos</strong></p>`);
     });
 
+    // Extras: Bóveda de Secretos
+    els['secret-category-filter'].addEventListener('change', function () {
+      CN.Extras.setSecretFilter(els['secret-category-filter'].value);
+    });
+    els['btn-next-secret'].addEventListener('click', function () {
+      const s = CN.Extras.nextSecret();
+      if (!s) toast('No hay secretos en esta categoría.');
+      else CN.Audio.pop();
+    });
+    els['btn-reveal-secret-author'].addEventListener('click', function () {
+      const s = CN.Extras.revealSecretAuthor();
+      if (!s) toast('Primero saca un secreto.');
+      else CN.Extras.render(els);
+    });
+
+    // Copa
     els['btn-sync-sheet'].addEventListener('click', function () {
       CN.Network.syncSheet()
         .then(function () { CN.Audio.fanfare(); toast('✅ Sheet sincronizado'); })
-        .catch(function () { CN.Audio.error(); toast('⚠️ No respondió el Sheet; usando respaldo'); });
+        .catch(function () { CN.Audio.error(); toast('⚠️ Usando respaldo local'); });
     });
     els['btn-ceremony'].addEventListener('click', function () {
       const top = CN.Players.list.slice().sort(function (a, b) {
@@ -381,7 +417,7 @@
       a.click();
     });
     els['btn-reset-copa'].addEventListener('click', function () {
-      promptPin('Reiniciar Copa', 'Esto borra puntos, Mezcalímetro y vuelve a sellar los actos.', function () {
+      promptPin('Reiniciar Copa', 'Borra puntos, Mezcalímetro y vuelve a sellar los actos.', function () {
         CN.Network.resetCopa();
         toast('Copa reiniciada');
       });
